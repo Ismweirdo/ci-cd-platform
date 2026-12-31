@@ -56,3 +56,18 @@ v1 和 v1.0.0 指向首版，已发布标签不移动。新功能用新标签，
 
 - [知识库项目的组合工作流](https://github.com/Ismweirdo/Personal_knowledge_agent/blob/main/.github/workflows/production.yml) 并行验证 Python、PostgreSQL/Redis 和前端，全部通过后再构建两份镜像。生产部署保持关闭。
 - [首次跨仓库 PR 验收记录](https://github.com/Ismweirdo/Personal_knowledge_agent/actions/runs/52985506366)。
+
+## v1.1.0 的组合验收
+
+Docker 入口新增可选输入 `stack-test` 和 `ready-checks`。旧标签 v1 和 v1.0.0 保持不动。要启用两项能力，在调用项目的 Docker 作业中采用以下配置。
+
+```yaml
+uses: Ismweirdo/ci-cd-platform/.github/workflows/docker-deploy.yml@v1.1.0
+with:
+  url: https://example.org
+  stack-test: deploy/rehearse.sh
+  ready-checks: database redis
+  publish: false
+```
+
+平台在构建镜像的同一台临时运行器中执行调用方 Bash 脚本，传入 BACKEND_IMAGE、FRONTEND_IMAGE（单镜像时为空）和 GitHub 内置的 GITHUB_SHA。脚本限制为六分钟，失败即阻止后续推送。项目负责临时依赖、HTTP 断言及资源回收。无需访问生产密钥。发布开启后，平台在 SSH 命令成功后独立检查公网版本、ready 状态和指定依赖。项目接收器需在提交切换之前执行同等检查，外部复查失败仅标红任务。

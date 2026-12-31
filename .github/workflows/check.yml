@@ -32,4 +32,5 @@ jobs:
       url: https://example.org
       backend: tests
       frontend: ''
+      stack-test: tests/stack.sh
       publish: false
