@@ -41,3 +41,18 @@ jobs:
 v1 和 v1.0.0 指向首版，已发布标签不移动。新功能用新标签，项目通过 PR 修改引用。生产部署建议锁定完整提交 SHA。不要把生产发布绑定到 main。平台自身在 PR 和推送时运行三种语言样例、Docker 构建和 actionlint。私有仓库可在允许使用公共 Actions 时调用；组织策略可能需要放行本仓库。
 
 [GitHub 官方复用说明](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows)
+
+## Windows 新项目接入
+
+在平台仓库根目录用 PowerShell 运行下面的命令，替换项目路径。项目必须已经执行过 git init。加上 -WhatIf 可以预览。
+
+```powershell
+& '.\New-ProjectCI.ps1' -Template python -Project 'D:\path\to\repo'
+```
+
+模板名可选 python（标准库测试）、graduation（Projects/workflow.py）、java、frontend、docker（只构建）。脚本只创建 .github/workflows/ci.yml，不覆盖同名文件，不提交、不推送、不创建密钥。若现有流水线使用其他文件名，先检查触发事件是否重复。检查生成的命令、分支和依赖后，再在项目中提交 PR。
+
+## 已验证的调用示例
+
+- [知识库项目的组合工作流](https://github.com/Ismweirdo/Personal_knowledge_agent/blob/main/.github/workflows/production.yml) 并行验证 Python、PostgreSQL/Redis 和前端，全部通过后再构建两份镜像。生产部署保持关闭。
+- [首次跨仓库 PR 验收记录](https://github.com/Ismweirdo/Personal_knowledge_agent/actions/runs/52985506366)。

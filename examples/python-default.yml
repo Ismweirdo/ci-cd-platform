@@ -1,0 +1,7 @@
+name: Python CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    uses: Ismweirdo/ci-cd-platform/.github/workflows/python-ci.yml@v1
