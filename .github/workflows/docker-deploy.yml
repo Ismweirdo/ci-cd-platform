@@ -17,6 +17,14 @@ on:
       smoke:
         type: string
         default: ''
+      stack-test:
+        description: 'Caller Bash script to exercise all built images together'
+        type: string
+        default: ''
+      ready-checks:
+        description: 'Space-separated dependency names required to be up on the live site'
+        type: string
+        default: ''
       publish:
         type: boolean
         default: false
@@ -49,6 +57,19 @@ jobs:
               --build-arg "REVISION=$GITHUB_SHA" -t "$tag" "$context"
             if [[ -n "$SMOKE" ]]; then bash "$SMOKE" "$service" "$tag"; fi
           done
+      - name: Rehearse release with local images
+        if: inputs.stack-test != ''
+        timeout-minutes: 6
+        env:
+          STACK_TEST: ${{ inputs.stack-test }}
+          FRONTEND_DIR: ${{ inputs.frontend }}
+        run: |
+          set -euo pipefail
+          repo=ghcr.io/${GITHUB_REPOSITORY,,}
+          export BACKEND_IMAGE="$repo/backend:$GITHUB_SHA"
+          export FRONTEND_IMAGE=""
+          if [[ -n "$FRONTEND_DIR" ]]; then FRONTEND_IMAGE="$repo/frontend:$GITHUB_SHA"; fi
+          bash -- "$STACK_TEST"
       - name: Publish tested images
         id: push
         if: inputs.publish && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
@@ -89,6 +110,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           url: ${{ inputs.url }}
           user: ${{ inputs.user }}
+          READY_CHECKS: ${{ inputs.ready-checks }}
           DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
           HOST_LINE: ${{ secrets.HOST_LINE }}
           BACKEND: ${{ needs.images.outputs.backend }}
@@ -108,5 +130,8 @@ jobs:
             "deploy $GITHUB_SHA $BACKEND $FRONTEND"
 
           test "$(curl -fsS --max-time 15 --retry 3 "$url/revision.txt?$GITHUB_SHA")" = "$GITHUB_SHA"
-          curl -fsS --max-time 15 --retry 3 "$url/health/ready" | jq -e '.status=="ready"'
+          curl -fsS --max-time 15 --retry 3 "$url/health/ready" |
+            jq -e --arg keys "$READY_CHECKS" '
+              . as $response | .status == "ready" and
+              all($keys | split(" ")[] | select(length > 0); $response.checks[.] == "up")'
           echo "Deployed $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
