@@ -1,0 +1,51 @@
+name: frontend CI
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        default: '22'
+      directory:
+        type: string
+        default: '.'
+      install:
+        type: string
+        default: 'npm ci'
+      command:
+        type: string
+        default: 'npm run test --if-present && npm run build'
+      artifact:
+        type: string
+        default: ''
+      artifact-name:
+        type: string
+        default: 'frontend-build'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ${{ inputs.directory }}
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ inputs.version }}
+      - name: Install
+        if: inputs.install != ''
+        run: ${{ inputs.install }}
+      - name: Verify
+        run: ${{ inputs.command }}
+      - uses: actions/upload-artifact@v6
+        if: success() && inputs.artifact != ''
+        with:
+          name: ${{ inputs.artifact-name }}
+          path: ${{ inputs.artifact }}
+          if-no-files-found: error
+          retention-days: 7

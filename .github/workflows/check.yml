@@ -1,0 +1,27 @@
+name: Platform checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  python:
+    uses: ./.github/workflows/python-ci.yml
+    with:
+      command: python -m unittest discover -s tests -v
+  java:
+    uses: ./.github/workflows/java-ci.yml
+    with:
+      directory: tests
+      command: java Hello.java
+  frontend:
+    uses: ./.github/workflows/frontend-ci.yml
+    with:
+      directory: tests
+      install: ''
+      command: node --test check.mjs
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.9 -color

@@ -1,0 +1,9 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    uses: Ismweirdo/ci-cd-platform/.github/workflows/frontend-ci.yml@v1
+    with:
+      artifact: dist/
