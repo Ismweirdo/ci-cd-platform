@@ -25,3 +25,13 @@ jobs:
         with:
           persist-credentials: false
       - run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.9 -color
+  docker:
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/docker-deploy.yml
+    with:
+      url: https://example.org
+      backend: tests
+      frontend: ''
+      publish: false

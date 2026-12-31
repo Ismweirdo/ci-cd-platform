@@ -1,0 +1,23 @@
+name: Delivery
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    uses: Ismweirdo/ci-cd-platform/.github/workflows/python-ci.yml@v1
+    with:
+      directory: backend
+      command: python -m pytest
+  delivery:
+    needs: verify
+    permissions:
+      contents: read
+      packages: write
+    uses: Ismweirdo/ci-cd-platform/.github/workflows/docker-deploy.yml@v1
+    with:
+      url: https://example.org
+      publish: false

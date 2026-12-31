@@ -1,0 +1,43 @@
+# 个人 CI/CD 流水线中心
+
+项目仓库决定何时运行、测什么、发往哪里。这里维护运行环境、失败处理、产物上传和 Docker 发布步骤。公共仓库不保存业务代码、服务器凭据或项目的环境文件。
+
+## 接入一个新项目
+
+把 [examples](examples) 中对应的 YAML 复制到项目的 `.github/workflows/ci.yml`，调整目录和命令，推送功能分支并开 PR。在 Actions 展开 verify 查看日志。只在验证通过后合并。新建仓库不会自动接入。
+
+```yaml
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    uses: Ismweirdo/ci-cd-platform/.github/workflows/python-ci.yml@v1
+    with:
+      command: python Projects/workflow.py --mode check
+```
+
+| 入口 | 默认执行 | 调整方式 |
+| --- | --- | --- |
+| [Python](.github/workflows/python-ci.yml) | Python 3.12，若存在 requirements.txt 则安装，运行 unittest discover | pytest 项目要安装 pytest 并改 command。标准库默认可能发现零个测试，应确认日志中的用例数 |
+| [Java](.github/workflows/java-ci.yml) | Temurin 21，优先 Maven Wrapper、Gradle Wrapper，最后 Maven verify | 指定 version 和 command |
+| [前端](.github/workflows/frontend-ci.yml) | Node 22，npm ci，执行已有 test 和 build | 提交 package-lock.json，按需替换 install 和 command |
+| [Docker](.github/workflows/docker-deploy.yml) | 构建镜像，默认不发布 | 先配置下述生产契约 |
+
+语言工作流接受字符串 version、directory、install、command、artifact、artifact-name。命令在 directory 下用 Bash 执行。artifact 路径相对仓库根目录，保留 7 天，同次运行的名称不能重复。只上传明确的构建文件。命令只能写在受审查的配置中，不要插入 PR 标题等外部文本。测试任务仅有 contents: read，不传生产密钥。
+
+## Docker 发布契约
+
+从 [示例](examples/docker.yml) 开始，先在 PR 验证。服务目录为 backend 和 frontend，可用同名输入调整。单镜像传 backend 为项目目录，frontend 为空字符串。可用 smoke 指定项目内 Bash 脚本，接收服务名、镜像标签两个参数。默认不会推送。启用 publish 前先完成以下设置。
+
+1. 在调用方建立 production 环境，只允许 main 分支，指定审批人。确认套餐支持审批。配置环境密钥 HOST_LINE（已独立验证的 known_hosts 单行，首列是主机名或 IP）和 DEPLOY_KEY（专用私钥）。不使用 secrets: inherit。
+2. 在目标机为专用公钥设置 restrict 和固定命令。接收器必须严格校验 SSH_ORIGINAL_COMMAND 的 deploy、提交 SHA、两个镜像摘要，单镜像第二个摘要为短横线。标准输入仅提供短时只读包令牌，禁止记录。接收器由项目维护，需限制镜像命名空间，执行迁移前检查、互斥、健康检查和失败回滚。
+3. 配置 user（默认 ubuntu）和 url（HTTPS，不带尾斜杠）。服务需提供 /revision.txt 返回完整提交号，以及 /health/ready 返回 status 为 ready 的 JSON。镜像自动加入 revision 标签和 REVISION 构建参数。项目需将参数写入版本文件。
+4. 在受审查的调用文件中开启 publish。只有 main 的 push 或手动运行会发布到 ghcr.io/小写仓库路径/backend 和 frontend，镜像按提交 SHA 打标签，实际部署固定摘要。审批前已推镜像。批准后检查 main 未过期，调用接收器并再次从公网验收。公网复查失败会报错，自动回滚由接收器负责。数据库变更独立审批。
+
+## 版本管理
+
+v1 和 v1.0.0 指向首版，已发布标签不移动。新功能用新标签，项目通过 PR 修改引用。生产部署建议锁定完整提交 SHA。不要把生产发布绑定到 main。平台自身在 PR 和推送时运行三种语言样例、Docker 构建和 actionlint。私有仓库可在允许使用公共 Actions 时调用；组织策略可能需要放行本仓库。
+
+[GitHub 官方复用说明](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows)
