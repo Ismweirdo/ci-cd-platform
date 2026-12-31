@@ -20,7 +20,7 @@ jobs:
 
 | 入口 | 默认执行 | 调整方式 |
 | --- | --- | --- |
-| [Python](.github/workflows/python-ci.yml) | Python 3.12，若存在 requirements.txt 则安装，运行 unittest discover | pytest 项目要安装 pytest 并改 command。标准库默认可能发现零个测试，应确认日志中的用例数 |
+| [Python](.github/workflows/python-ci.yml) | Python 3.12，若存在 requirements.txt 则安装，运行 unittest discover | pytest 项目要安装 pytest 并改 command。默认发现零个测试会报错 |
 | [Java](.github/workflows/java-ci.yml) | Temurin 21，优先 Maven Wrapper、Gradle Wrapper，最后 Maven verify | 指定 version 和 command |
 | [前端](.github/workflows/frontend-ci.yml) | Node 22，npm ci，执行已有 test 和 build | 提交 package-lock.json，按需替换 install 和 command |
 | [Docker](.github/workflows/docker-deploy.yml) | 构建镜像，默认不发布 | 先配置下述生产契约 |
@@ -34,7 +34,7 @@ jobs:
 1. 在调用方建立 production 环境，只允许 main 分支，指定审批人。确认套餐支持审批。配置环境密钥 HOST_LINE（已独立验证的 known_hosts 单行，首列是主机名或 IP）和 DEPLOY_KEY（专用私钥）。不使用 secrets: inherit。
 2. 在目标机为专用公钥设置 restrict 和固定命令。接收器必须严格校验 SSH_ORIGINAL_COMMAND 的 deploy、提交 SHA、两个镜像摘要，单镜像第二个摘要为短横线。标准输入仅提供短时只读包令牌，禁止记录。接收器由项目维护，需限制镜像命名空间，执行迁移前检查、互斥、健康检查和失败回滚。
 3. 配置 user（默认 ubuntu）和 url（HTTPS，不带尾斜杠）。服务需提供 /revision.txt 返回完整提交号，以及 /health/ready 返回 status 为 ready 的 JSON。镜像自动加入 revision 标签和 REVISION 构建参数。项目需将参数写入版本文件。
-4. 在受审查的调用文件中开启 publish。只有 main 的 push 或手动运行会发布到 ghcr.io/小写仓库路径/backend 和 frontend，镜像按提交 SHA 打标签，实际部署固定摘要。审批前已推镜像。批准后检查 main 未过期，调用接收器并再次从公网验收。公网复查失败会报错，自动回滚由接收器负责。数据库变更独立审批。
+4. 在受审查的调用文件中将 packages 权限从 read 改为 write 并开启 publish。只有 main 的 push 或手动运行会发布到 ghcr.io/小写仓库路径/backend 和 frontend，镜像按提交 SHA 打标签，实际部署固定摘要。审批前已推镜像。批准后检查 main 未过期，调用接收器并再次从公网验收。公网复查失败会报错，自动回滚由接收器负责。数据库变更独立审批。
 
 ## 版本管理
 

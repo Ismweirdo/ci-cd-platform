@@ -16,7 +16,7 @@ jobs:
     needs: verify
     permissions:
       contents: read
-      packages: write
+      packages: read
     uses: Ismweirdo/ci-cd-platform/.github/workflows/docker-deploy.yml@v1
     with:
       url: https://example.org

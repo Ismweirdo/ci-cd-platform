@@ -20,35 +20,27 @@ on:
       publish:
         type: boolean
         default: false
-permissions:
-  contents: read
 jobs:
   images:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    permissions:
-      contents: read
-      packages: write
     outputs:
-      backend: ${{ steps.build.outputs.backend }}
-      frontend: ${{ steps.build.outputs.frontend }}
+      backend: ${{ steps.push.outputs.backend }}
+      frontend: ${{ steps.push.outputs.frontend }}
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - name: Build and smoke test images
-        id: build
         env:
           BACKEND_DIR: ${{ inputs.backend }}
           FRONTEND_DIR: ${{ inputs.frontend }}
           SMOKE: ${{ inputs.smoke }}
-          PUBLISH: ${{ inputs.publish && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main' }}
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           repo=ghcr.io/${GITHUB_REPOSITORY,,}
           services=(backend)
-          if [[ -n "$FRONTEND_DIR" ]]; then services+=(frontend); else echo 'frontend=-' >> "$GITHUB_OUTPUT"; fi
+          if [[ -n "$FRONTEND_DIR" ]]; then services+=(frontend); fi
           for service in "${services[@]}"; do
             tag="$repo/$service:$GITHUB_SHA"
             context="$BACKEND_DIR"
@@ -57,16 +49,25 @@ jobs:
               --build-arg "REVISION=$GITHUB_SHA" -t "$tag" "$context"
             if [[ -n "$SMOKE" ]]; then bash "$SMOKE" "$service" "$tag"; fi
           done
-          if [[ "$PUBLISH" == true ]]; then
-            printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-            for service in "${services[@]}"; do
-              tag="$repo/$service:$GITHUB_SHA"
-              docker push "$tag"
-              ref=$(docker inspect --format '{{index .RepoDigests 0}}' "$tag")
-              [[ "$ref" == "$repo/$service@"* ]]
-              echo "$service=${ref##*@}" >> "$GITHUB_OUTPUT"
-            done
-          fi
+      - name: Publish tested images
+        id: push
+        if: inputs.publish && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FRONTEND_DIR: ${{ inputs.frontend }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          repo=ghcr.io/${GITHUB_REPOSITORY,,}
+          services=(backend)
+          if [[ -n "$FRONTEND_DIR" ]]; then services+=(frontend); else echo 'frontend=-' >> "$GITHUB_OUTPUT"; fi
+          for service in "${services[@]}"; do
+            tag="$repo/$service:$GITHUB_SHA"
+            docker push "$tag"
+            ref=$(docker inspect --format '{{index .RepoDigests 0}}' "$tag")
+            [[ "$ref" == "$repo/$service@"* ]]
+            echo "$service=${ref##*@}" >> "$GITHUB_OUTPUT"
+          done
 
   production:
     if: inputs.publish && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
