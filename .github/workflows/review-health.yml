@@ -1,0 +1,20 @@
+name: Review configuration check
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  availability:
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    environment: ai-review
+    steps:
+      - name: Check availability without contacting the model
+        env:
+          CONFIGURED: ${{ secrets.DEEPSEEK_API_KEY != '' }}
+        run: |
+          if [ "$CONFIGURED" != true ]; then
+            echo "::error::DEEPSEEK_API_KEY unavailable in ai-review"
+            exit 1
+          fi
+          echo "Review credential available. API access has not been tested."
