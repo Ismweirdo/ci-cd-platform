@@ -7,12 +7,11 @@ permissions:
 jobs:
   inspect:
     if: >-
-      github.event_name == 'pull_request_target' &&
-      github.event.pull_request.user.login == github.repository_owner &&
-      github.actor == github.repository_owner &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.base.ref == 'main' &&
-      !github.event.pull_request.draft
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.actor.login == github.repository_owner &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: ai-review
@@ -21,7 +20,7 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
           repository: Ismweirdo/ci-cd-platform
-          ref: fd74f185367d64aaa6b90bcc50ba433f9ddb6987
+          ref: 7cfce55a407ec9e900f91bf258cd6134dad2f1b4
           persist-credentials: false
           sparse-checkout: review
       - name: Review text and update one advisory comment

@@ -1,0 +1,44 @@
+name: Dependency and Python security
+on:
+  workflow_call:
+    inputs:
+      npm-path:
+        type: string
+        default: ''
+      python-path:
+        type: string
+        default: ''
+permissions:
+  contents: read
+jobs:
+  dependencies:
+    if: inputs.npm-path != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Audit locked runtime dependencies without running project scripts
+        env:
+          DIR: ${{ inputs.npm-path }}
+        run: |
+          mkdir "$RUNNER_TEMP/audit"
+          cp -- "$DIR/package.json" "$DIR/package-lock.json" "$RUNNER_TEMP/audit/"
+          cd "$RUNNER_TEMP/audit"
+          npm audit --ignore-scripts --omit=dev --audit-level=high
+  python:
+    if: inputs.python-path != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - name: Scan high severity Python issues
+        env:
+          SOURCE: ${{ inputs.python-path }}
+        run: |
+          python3 -I -m venv "$RUNNER_TEMP/scan"
+          "$RUNNER_TEMP/scan/bin/python" -I -m pip install bandit==1.8.6
+          "$RUNNER_TEMP/scan/bin/python" -I -m bandit -lll -r "./$SOURCE"

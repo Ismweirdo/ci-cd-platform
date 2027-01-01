@@ -183,28 +183,48 @@ def main():
     env = os.environ
     with open(env["GITHUB_EVENT_PATH"], encoding="utf-8") as stream:
         event = json.load(stream)
-    pr, repo = event["pull_request"], env["GITHUB_REPOSITORY"]
+    run, repo = event["workflow_run"], env["GITHUB_REPOSITORY"]
+    owner = repo.split("/")[0]
     if (
-        env["GITHUB_EVENT_NAME"] != "pull_request_target"
-        or pr["draft"]
-        or pr["base"]["ref"] != "main"
-        or pr["head"]["repo"]["full_name"] != repo
-        or pr["user"]["login"] != repo.split("/")[0]
+        env["GITHUB_EVENT_NAME"] != "workflow_run"
+        or run["event"] != "pull_request"
+        or run["conclusion"] != "success"
+        or run["actor"]["login"] != owner
+        or run["head_repository"]["full_name"] != repo
+        or run["path"] != ".github/workflows/review-request.yml"
     ):
         return
     base = f"https://api.github.com/repos/{repo}"
-    number, sha = int(event["number"]), pr["head"]["sha"]
-    path = f"/pulls/{number}"
+    sha = run["head_sha"]
 
     def api(route, body=None, method=None):
         return request(base + route, env["GH_TOKEN"], body, method)
 
-    def current():
-        p = api(path)
-        return p["state"] == "open" and not p["draft"] and p["head"]["sha"] == sha
+    candidates = run["pull_requests"]
+    if not candidates:
+        candidates = api(f"/commits/{sha}/pulls")
 
+    def current(p):
+        return (
+            p["state"] == "open"
+            and not p["draft"]
+            and p["head"]["sha"] == sha
+            and p["base"]["ref"] == "main"
+            and p["user"]["login"] == owner
+            and (p["head"].get("repo") or {}).get("full_name") == repo
+        )
+
+    for item in candidates[:10]:
+        number = int(item["number"])
+        path = f"/pulls/{number}"
+        pr = api(path)
+        if current(pr):
+            break
+    else:
+        print("No eligible open PR at this revision.")
+        return
     files = api(path + "/files?per_page=100")
-    if not current():
+    if not current(api(path)):
         return
     body, failed = report(
         files,
@@ -230,7 +250,7 @@ def main():
         )
         if old or len(comments) < 100:
             break
-    if current():
+    if current(api(path)):
         if old:
             api(f"/issues/comments/{old['id']}", {"body": body}, "PATCH")
         else:
