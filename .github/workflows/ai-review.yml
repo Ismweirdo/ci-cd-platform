@@ -1,0 +1,32 @@
+name: Independent DeepSeek review
+on:
+  workflow_call:
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  inspect:
+    if: >-
+      github.event_name == 'pull_request_target' &&
+      github.event.pull_request.user.login == github.repository_owner &&
+      github.actor == github.repository_owner &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.base.ref == 'main' &&
+      !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: ai-review
+    steps:
+      # Never switch this checkout to the pull request or run repository build hooks.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          repository: Ismweirdo/ci-cd-platform
+          ref: fd74f185367d64aaa6b90bcc50ba433f9ddb6987
+          persist-credentials: false
+          sparse-checkout: review
+      - name: Review text and update one advisory comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEW_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          REVIEW_MODEL: ${{ vars.DEEPSEEK_MODEL }}
+        run: python3 -I review/review.py
