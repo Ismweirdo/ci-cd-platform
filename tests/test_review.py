@@ -108,19 +108,33 @@ class Review(unittest.TestCase):
                 GH_TOKEN="mock",
                 GITHUB_STEP_SUMMARY=str(Path(root) / "summary"),
                 REVIEW_KEY="",
-                GITHUB_EVENT_NAME="pull_request_target",
+                GITHUB_EVENT_NAME="workflow_run",
             ):
                 for head in ("fork/test", repo):
                     pr["head"]["repo"]["full_name"] = head
-                    event.write_text(json.dumps(dict(number=1, pull_request=pr)))
+                    event.write_text(
+                        json.dumps(
+                            dict(
+                                workflow_run=dict(
+                                    event="pull_request",
+                                    conclusion="success",
+                                    actor=pr["user"],
+                                    head_repository=pr["head"]["repo"],
+                                    path=".github/workflows/review-request.yml",
+                                    head_sha="abc",
+                                    pull_requests=[dict(number=1)],
+                                )
+                            )
+                        )
+                    )
                     if head != repo:
                         r.main()
                         call.assert_not_called()
                 bot = dict(id=8, user=dict(login="github-actions[bot]"), body=r.MARK)
-                call.side_effect = [FILES, pr, [bot], pr, {}]
+                call.side_effect = [pr, FILES, pr, [bot], pr, {}]
                 r.main()
                 self.assertEqual(call.call_args.args[-1], "PATCH")
                 call.reset_mock()
-                call.side_effect = [FILES, dict(pr, head={"sha": "new"})]
+                call.side_effect = [pr, FILES, dict(pr, head={"sha": "new"})]
                 r.main()
-                self.assertEqual(call.call_count, 2)
+                self.assertEqual(call.call_count, 3)
