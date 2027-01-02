@@ -78,7 +78,7 @@ sequenceDiagram
 ```
 
 - [触发器](../templates/review-request.yml) 不领取仓库权限，不加载代码。仅处理仓库所有者本人发起并更新的同仓库非草稿 PR，目标为 main。其他协作者、机器人和外部 fork 默认跳过。
-- [调用入口](../templates/pr-review.yml) 从默认分支调用固定提交的 [公共审查任务](../.github/workflows/ai-review.yml)。它只检出平台内指定提交的 review 目录，不执行 PR 的脚本，不下载 PR 提供的构建产物。使用调用方 ai-review 环境和自动发放的 GITHUB_TOKEN，读内容、写 PR 评论，无需个人 GitHub Token。
+- [调用入口](../templates/pr-review.yml) 在项目默认分支直接绑定 ai-review 环境，运行固定提交的 [公共审查脚本](../review/review.py)。平台可在 Actions → Review configuration check 手动检查密钥是否可用，自检不会调用模型。它只检出平台内指定提交的 review 目录，不执行 PR 的脚本，不下载 PR 提供的构建产物。使用调用方 ai-review 环境和自动发放的 GITHUB_TOKEN，读内容、写 PR 评论，无需个人 GitHub Token。
 - [审查实现](../review/review.py) 仅读取前 100 个文件记录，优先权限、迁移、部署等路径。最多 15 份补丁，文件名和补丁合计不超过 24,000 个字符。跳过敏感路径、疑似密钥、无 patch、纯删除及超长文件。GitHub 也可能截断补丁。候选范围不等于完整审查。README 和锁文件通常不送模型。
 - [DeepSeek JSON 接口](https://api-docs.deepseek.com/zh-cn/guides/json_mode) 每次合格运行最多请求一次，输出上限 2,000 tokens，最多 6 条。每次推送或手动重跑都可能产生费用，字符数不是计费 token 数。使用草稿 PR 减少调用。没有月度硬限额。
 - 模型无工具权限。返回位置必须对应实际新增行。无效 JSON、超时、编造行号等会标记失败。P0/P1 只发暂缓建议。没有模型的绿色任务只表示范围检查和评论流程成功。不要把机器人评论当作签字。
